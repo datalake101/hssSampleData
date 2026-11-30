@@ -1,0 +1,84 @@
+# canada suicide mortality:
+library(ggplot2)
+library(dplyr)
+library(scales)
+
+df = import('https://raw.githubusercontent.com/datalake101/hssSampleData/refs/heads/main/canada-suicide-data.csv')
+
+plot_data <- df %>%
+    filter(
+        population_group == "All Population",
+        measure == "Deaths",
+        sex == "Both",
+        age == "All ages",
+        cause == "All causes",
+        metric == "Rate",
+        location %in% c("Global", "Canada", "High-income")
+    ) %>%
+    arrange(location, year)
+
+ggplot(plot_data,
+       aes(x = year, y = val,
+           color = location,
+           fill = location,
+           group = location)) +
+    
+    geom_ribbon(
+        aes(ymin = lower, ymax = upper),
+        alpha = 0.12,
+        color = NA
+    ) +
+    
+    geom_line(linewidth = 1.3) +
+    geom_point(size = 2) +
+    
+    scale_color_manual(values = c(
+        "Global" = "#315C58",
+        "Canada" = "#C07852",
+        "High-income" = "#7186A5"
+    )) +
+    
+    scale_fill_manual(values = c(
+        "Global" = "#315C58",
+        "Canada" = "#C07852",
+        "High-income" = "#7186A5"
+    )) +
+    
+    scale_x_continuous(
+        breaks = pretty_breaks(n = 8),
+        expand = expansion(mult = c(0.02, 0.04))
+    ) +
+    
+    labs(
+        title = "Trends in Suicide Mortality Rates in Canada",
+        subtitle = "Global, Canada and High-income populations",
+        x = NULL,
+        y = "Death rate",
+        color = NULL,
+        fill = NULL,
+        caption = "Shaded bands represent lower and upper estimates."
+    ) +
+    
+    theme_minimal(base_size = 13) +
+    
+    theme(
+        plot.title = element_text(
+            size = 20, face = "bold", color = "#263A36"
+        ),
+        plot.subtitle = element_text(
+            size = 11, color = "#777777"
+        ),
+        axis.title.y = element_text(color = "#555555"),
+        axis.text = element_text(color = "#555555"),
+        panel.grid.minor = element_blank(),
+        panel.grid.major.x = element_blank(),
+        panel.grid.major.y = element_line(
+            color = "#E9E9E5", linewidth = 0.4
+        ),
+        legend.position = "top",
+        legend.text = element_text(size = 11),
+        plot.caption = element_text(
+            color = "#888888", size = 9, hjust = 0
+        ),
+        plot.margin = margin(15, 20, 15, 15)
+    )
