@@ -1,0 +1,136 @@
+---
+title: "Linear Regression: Factors Associated with Systolic Blood Pressure in NHANES"
+author: "HSS 2381"
+date: today
+format:
+  docx:
+    toc: true
+    number-sections: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+# Research question
+
+Among adults aged 20 years and older in the NHANES teaching dataset, how is systolic blood pressure (mmHg) associated with age, sex, race/ethnicity, body mass index, smoking status, diabetes status, and physical activity? This is a cross-sectional association analysis, not a causal analysis.
+
+**Outcome:** `BPSysAve`, average systolic blood pressure (mmHg), continuous. **Seven independent variables:** `Age` (years), `Gender`, `Race1`, `BMI` (kg/m²), `SmokeNow`, `Diabetes`, and `PhysActive`. Categorical variables are treated as factors.
+
+# Setup and data
+
+The `NHANES` package contains a teaching-friendly NHANES dataset. It is not a substitute for survey-weighted analysis of the original complex NHANES sample. Install packages once if needed.
+
+```{r}
+#| label: setup
+#| include: false
+required <- c("NHANES", "dplyr", "gtsummary", "broom", "ggplot2", "knitr")
+missing_packages <- setdiff(required, rownames(installed.packages()))
+if (length(missing_packages)) install.packages(missing_packages, repos = "https://cloud.r-project.org")
+library(dplyr)
+library(gtsummary)
+library(ggplot2)
+library(broom)
+library(knitr)
+data("NHANES", package = "NHANES")
+```
+
+```{r}
+#| label: prepare
+analysis_data <- NHANES::NHANES |>
+  filter(Age >= 20) |>
+  select(BPSysAve, Age, Gender, Race1, BMI, SmokeNow, Diabetes, PhysActive) |>
+  mutate(across(c(Gender, Race1, SmokeNow, Diabetes, PhysActive), as.factor)) |>
+  tidyr::drop_na()
+
+cat("Complete-case sample size:", nrow(analysis_data), "\n")
+```
+
+**Missing data:** Complete-case analysis retains only observations with all eight analysis variables observed. The final sample may differ from the full adult sample, and results can be biased if missingness is systematic.
+
+# Table 1. Descriptive statistics
+
+Continuous variables are summarized using mean (SD) and categorical variables using n (%). The table describes the complete-case analytic sample.
+
+```{r}
+analysis_data |>
+  tbl_summary(
+    include = c(BPSysAve, Age, Gender, Race1, BMI, SmokeNow, Diabetes, PhysActive),
+    statistic = list(all_continuous() ~ "{mean} ({sd})", all_categorical() ~ "{n} ({p}%)"),
+    digits = all_continuous() ~ 1,
+    missing = "no"
+  ) |>
+  modify_header(label = "**Variable**") |>
+  bold_labels()
+```
+
+# Table 2. Multiple linear regression
+
+The adjusted model estimates the mean difference in systolic blood pressure associated with each predictor, holding the other six predictors constant. For continuous predictors, coefficients represent the change in mmHg for a one-unit increase. For categorical predictors, coefficients compare each category with the displayed reference category.
+
+```{r}
+model <- lm(
+  BPSysAve ~ Age + Gender + Race1 + BMI + SmokeNow + Diabetes + PhysActive,
+  data = analysis_data
+)
+
+model |>
+  tbl_regression(intercept = FALSE, estimate_fun = ~ style_sigfig(.x, digits = 3)) |>
+  add_global_p() |>
+  bold_labels()
+```
+
+# Model fit
+
+```{r}
+fit <- summary(model)
+fit_table <- data.frame(
+  Measure = c("Observations", "R-squared", "Adjusted R-squared", "Residual standard error (mmHg)"),
+  Value = c(nobs(model), round(fit$r.squared, 3), round(fit$adj.r.squared, 3), round(fit$sigma, 2))
+)
+knitr::kable(fit_table, caption = "Overall model fit")
+```
+
+R-squared describes the proportion of variation in observed systolic blood pressure explained by the predictors in this sample. It does not establish causation or guarantee predictive performance in new samples.
+
+# Regression diagnostics
+
+## Linearity and unequal variance
+
+```{r}
+#| fig-width: 7
+#| fig-height: 4
+plot(model, which = 1)
+```
+
+Look for curvature (possible nonlinearity) and a funnel shape (possible heteroscedasticity). Age and BMI may have nonlinear relationships with blood pressure.
+
+## Residual normality
+
+```{r}
+#| fig-width: 7
+#| fig-height: 4
+plot(model, which = 2)
+```
+
+A Q-Q plot helps assess departures from normally distributed errors, especially in the tails. Normal residuals are not required for unbiased OLS coefficient estimates, but matter for small-sample inference under classical assumptions.
+
+## Influential observations
+
+```{r}
+#| fig-width: 7
+#| fig-height: 4
+plot(model, which = 4)
+```
+
+Investigate unusually influential records before considering exclusions; do not remove observations merely because they are influential.
+
+# Interpretation exercise
+
+1. Report the estimated adjusted difference in mean systolic blood pressure for a 10-year increase in age (`10 ×` the age coefficient), with its units.
+2. Interpret the BMI coefficient for a 5 kg/m² increase (`5 ×` the BMI coefficient).
+3. Identify the reference category for `Gender`, `Race1`, `SmokeNow`, `Diabetes`, and `PhysActive` from Table 2.
+4. Which predictors show evidence of association after adjustment? Distinguish the coefficient estimate, 95% confidence interval, and p-value.
+5. Describe one diagnostic concern and one limitation of complete-case, unweighted cross-sectional analysis.
+
